@@ -28,9 +28,9 @@ right_motor_3 = Motor(Ports.PORT12, GearSetting.RATIO_6_1, False) #12
 
 #Intake/scoring motors 
 lift = Motor(Ports.PORT13, GearSetting.RATIO_6_1, True) #13
-claw_wrist = Motor(Ports.PORT4, GearSetting.RATIO_6_1, True) #4
+claw_wrist = Motor(Ports.PORT14, GearSetting.RATIO_6_1, True) #4
 intake = Motor(Ports.PORT3, GearSetting.RATIO_6_1, False) #3
-
+claw_motor = Motor(Ports.PORT4, GearSetting.RATIO_6_1, False)
 #claw piston
 claw_piston = DigitalOut(brain.three_wire_port.h)
 
@@ -390,15 +390,14 @@ def claw(state):
         claw_piston.set(False)
 
 
-def autoIntakePin():
-    claw_wrist.spin_for(REVERSE, 0.5, SECONDS, 95, PERCENT)
-    claw_piston.set(True)
-    lift.spin(REVERSE, 95, PERCENT)
-    wait(1, SECONDS) 
-    claw_piston.set(False)
-    lift.spin_to_position(1020, DEGREES, 95, PERCENT)
-
-    claw_wrist.spin_to_position(0, DEGREES)
+def autoIntakePin(type):
+    if type:
+        claw_wrist.spin_to_position(825, DEGREES, 95, PERCENT)
+        lift.spin_to_position(655, DEGREES, 95, PERCENT)
+        wait(1, SECONDS)
+    else:
+        lift.spin_to_position(1050, DEGREES, 95, PERCENT)
+        claw_wrist.spin_for(REVERSE, 0.5, SECONDS, 95, PERCENT)
 
 def uptakePin():
     wait(1, SECONDS)
@@ -472,7 +471,7 @@ def scoreGroup(groupNumber):
         lift.spin(REVERSE, 60, PERCENT)
         wait(400,MSEC)
         claw(True)
-    else():
+    else:
         print("AAAAAA. WE'RE DYING. GOODBYE WORLD")
         pass
 def grabGroup():
@@ -1029,26 +1028,30 @@ def user_control():
         else:
             lift.stop(HOLD)
 
-        #Control the claw piston
+        #Control the claw motor
         if controller.buttonY.pressing():
-            claw_piston.set(True)
-        if controller.buttonX.pressing():
-            claw_piston.set(False)
+            claw_wrist.spin(FORWARD, 75, PERCENT)
+        elif controller.buttonX.pressing():
+            claw_wrist.spin(REVERSE, 75, PERCENT)
+        else:
+            claw_wrist.stop(HOLD)
 
         #Control the intake
         if controller.buttonL1.pressing():
             intake.spin(FORWARD, 65, PERCENT)
+            claw_motor.spin(REVERSE, 95, PERCENT)
         elif controller.buttonL2.pressing():
             intake.spin(REVERSE, 65, PERCENT)
+            claw_motor.spin(FORWARD, 95, PERCENT)
         else:
             intake.stop(HOLD)
-
+            claw_motor.stop(HOLD)
         #Control the claw wrist
         if controller.buttonDown.pressing():
             #claw_wrist.spin(FORWARD, 95, PERCENT)
-            autoIntakePin()
-        #elif controller.buttonUp.pressing():
-           # uptakePin()
+            autoIntakePin(True)
+        elif controller.buttonUp.pressing():
+            autoIntakePin(False)
         #else:
            # continue
 
