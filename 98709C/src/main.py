@@ -31,6 +31,8 @@ lift = Motor(Ports.PORT13, GearSetting.RATIO_6_1, True) #13
 claw_wrist = Motor(Ports.PORT14, GearSetting.RATIO_6_1, True) #4
 intake = Motor(Ports.PORT3, GearSetting.RATIO_6_1, False) #3
 claw_motor = Motor(Ports.PORT4, GearSetting.RATIO_6_1, False)
+#wrist pot
+wrist_pot = Potentiometer(brain.three_wire_port.a)
 #claw piston
 claw_piston = DigitalOut(brain.three_wire_port.h)
 
@@ -161,13 +163,48 @@ def turn_pid(turn_error, custom_turn_kp=turn_kp, custom_turn_ki=turn_ki, custom_
 
     turn_pid_runtime += 10
     return turn_output
+#wrist PID Constants
+wrist_kp = 10
+wrist_ki = 0.05
+wrist_kd = 52
+# PID state (module level)
+accumulated_wrist_error = 0
+previous_wrist_error = 0
+wrist_settle_time_passed = 0
+wrist_pid_runtime = 0
+wrist_position = 0
+
+def wrist_pid(wrist_error, wrist_integral_threshold=50, wrist_settle_error=50):
+    global accumulated_wrist_error, previous_wrist_error, wrist_settle_time_passed, wrist_pid_runtime
+
+    if abs(wrist_error) < wrist_integral_threshold:
+        accumulated_wrist_error += wrist_error
+    if wrist_error * previous_wrist_error < 0:
+        accumulated_wrist_error = 0
+
+    wrist_output = wrist_kp * wrist_error + wrist_ki * accumulated_wrist_error + wrist_kd * (wrist_error - previous_wrist_error)
+    previous_wrist_error = wrist_error
+
+    if abs(wrist_error) < wrist_settle_error:
+        wrist_settle_time_passed += 10
+    else:
+        wrist_settle_time_passed = 0
+
+    wrist_pid_runtime += 10
+    return wrist_output
 
 #lift PID Constants
 lift_kp = 7
 lift_ki = 0.002
 lift_kd = 12
+# PID state (module level)
+accumulated_lift_error = 0
+previous_lift_error = 0
+lift_settle_time_passed = 0
+lift_pid_runtime = 0
+lift_position = 0
 
-def lift_pid(lift_error, lift_integral_threshold=10, lift_settle_error=2):
+def lift_pid(lift_error, lift_integral_threshold=50, lift_settle_error=50):
     global accumulated_lift_error, previous_lift_error, lift_settle_time_passed, lift_pid_runtime
 
     if abs(lift_error) < lift_integral_threshold:
@@ -389,16 +426,82 @@ def claw(state):
     else:
         claw_piston.set(False)
 
+def wrist_update():
+    global wrist_position
+    while True:
+        wrist_position = wrist_pot.value()
 
 def autoIntakePin(type):
-    if type:
-        claw_wrist.spin_to_position(825, DEGREES, 95, PERCENT)
-        lift.spin_to_position(655, DEGREES, 95, PERCENT)
-        wait(1, SECONDS)
-    else:
-        lift.spin_to_position(1050, DEGREES, 95, PERCENT)
-        claw_wrist.spin_for(REVERSE, 0.5, SECONDS, 95, PERCENT)
+    wrist_thread = Thread(wrist_update)
+    if type == False:
+        lift.spin_to_position(700, DEGREES, 95, PERCENT,False)
+        wait(250,MSEC)
+        wrist_spin_to_position(2000)
+        claw_wrist.stop(HOLD)
+        lift.stop(HOLD)
+        
+        print("True Finished")
+    if type == True:
+        wrist_output = wrist_pid(wrist_position-400)
+        claw_wrist.spin(FORWARD, wrist_output, VOLT)
+        wait(500,MSEC)
+        claw_wrist.stop(HOLD)
+        lift.spin_to_position(670, DEGREES, 95, PERCENT)
+        lift.stop(HOLD)
 
+    """if type == True:
+        nods = 0
+        correct = 0
+        #wrist_pot.value() < 1980 or wrist_pot.value() > 2020
+        #original wrist degree: 825
+        while(correct==0):
+            while(wrist_pot.value() > 2050): 
+                claw_wrist.spin(FORWARD,75,PERCENT)
+                print("down")
+            while(wrist_pot.value() < 1950):
+                claw_wrist.spin(REVERSE,75,PERCENT)
+                print("up")
+            if(wrist_pot.value() < 2050 and nods == 0):
+                claw_wrist.spin(REVERSE,30,PERCENT)
+                print(wrist_pot.value())
+            elif(wrist_pot.value() > 1950 and nods == 0): 
+                claw_wrist.spin(FORWARD,30,PERCENT)
+                print(wrist_pot.value())
+
+
+            else:
+                nods = nods + 1
+                claw_wrist.stop(HOLD)
+                wait(.2,SECONDS)
+                claw_wrist.stop(COAST)
+                print("checkpoint 0")
+                print(wrist_pot.value())
+                pass   
+            print("checkpoint 1")
+            print(wrist_pot.value())
+            if(wrist_pot.value() == 2000):
+                correct = 1
+        wait(.2,SECONDS)
+        print("checkpoint 2")
+        print(wrist_pot.value())
+        lift.spin_to_position(700, DEGREES, 95, PERCENT)
+        claw_wrist.stop()
+        wait(.3, SECONDS)
+        print("True Finished")
+    else:
+        #original wrist degree: nada
+        lift.spin_to_position(900,DEGREES,95,PERCENT)
+        while(wrist_pot.value() != 400): 
+            if(wrist_pot.value() < 300):
+                claw_wrist.spin(REVERSE)
+            elif(wrist_pot.value() > 500):
+                claw_wrist.spin(FORWARD)
+            else:
+                pass
+        print("checkpoint 2")
+        lift.spin_to_position(800, DEGREES, 95, PERCENT)
+        claw_wrist.spin_to_position(1040, DEGREES, 95, PERCENT)
+        print("False Finished")"""
 def uptakePin():
     wait(1, SECONDS)
     
@@ -433,6 +536,57 @@ def lift_to_position(target_position, lift_max_voltage=8, lift_settle_time=500, 
 
     lift.stop(HOLD)
 
+def wrist_spin_to_position(target_position, wrist_max_voltage=8, wrist_settle_time=250, wrist_timeout=750):
+    global accumulated_wrist_error, previous_wrist_error, wrist_settle_time_passed, wrist_pid_runtime, wrist_position
+
+    accumulated_wrist_error = 0
+    previous_wrist_error = 0
+    wrist_settle_time_passed = 0
+    wrist_pid_runtime = 0
+
+    while wrist_settle_time_passed < wrist_settle_time and wrist_pid_runtime < wrist_timeout:
+        wrist_error = wrist_position - target_position 
+        wrist_output = wrist_pid(wrist_error)
+        wrist_output = limit_input_min_and_max(wrist_output, - wrist_max_voltage, wrist_max_voltage)
+        claw_wrist.spin(FORWARD, wrist_output, VOLT)
+        time.sleep(0.01)
+
+    claw_wrist.stop(HOLD)
+
+
+def loader_grap():
+    liftThread1 = Thread(lift_to_position, (500, DEGREES))
+    claw_motor.spin(FORWARD, 95, PERCENT)
+    """
+    set_drive_voltage(-7)
+    wait(0.3, SECONDS)
+    drive_hold()
+    """
+    wrist_spin_to_position(2380)
+    #lift reset
+    lift.spin_to_position(0,DEGREES, 95, PERCENT)
+    lift.stop(COAST)
+    lift.set_position(0, DEGREES)
+    #resume
+    set_drive_voltage(3)
+    wait(0.5, SECONDS)
+    drive_coast()
+    wristThread = Thread(wrist_spin_to_position, (1100, 5))
+    wait(0.65, SECONDS)
+    drive_hold()
+    
+    #Backout
+    set_drive_voltage(-4)
+    wait(0.4, SECONDS)
+    drive_hold()
+    wristThread = Thread(wrist_spin_to_position, (2000, 6))
+    lift_to_position(600)
+
+    #kill threads
+    wristThread.stop()
+    liftThread1.stop()                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      
+
+
 def resetLift():
     """
     while lift.torque() <= 1:
@@ -448,29 +602,23 @@ def resetLift():
 
 def scoreGroup(groupNumber):
     if(groupNumber != 0):
-        lift.spin_to_position(groupNumber*525, DEGREES, 95, PERCENT)#Placeholder values, will need to be tuned
+        lift.spin_to_position(groupNumber*850, DEGREES, 95, PERCENT)#Placeholder values, will need to be tuned
         wait(500, MSEC)
-        claw_wrist.spin(FORWARD, 95, PERCENT)
-        wait(250, MSEC)
-        claw_wrist.stop(HOLD)
+        claw_motor.spin(REVERSE, 95, PERCENT)
         wait(500, MSEC)
         set_drive_voltage(4)
         wait(500, MSEC)
-        lift.spin(REVERSE, 60, PERCENT)
+        drive_coast()
         wait(400,MSEC)
-        claw(True)
     elif(groupNumber == 0):
         lift.spin_to_position(250, DEGREES, 95, PERCENT)#Placeholder values, will need to be tuned
         wait(500, MSEC)
-        claw_wrist.spin(FORWARD, 95, PERCENT)
-        wait(250, MSEC)
-        claw_wrist.stop(HOLD)
-        wait(500, MSEC)
-        set_drive_voltage(4)
-        wait(500, MSEC)
-        lift.spin(REVERSE, 60, PERCENT)
+        claw_motor.spin(REVERSE, 95, PERCENT)
+        wait(750, MSEC)
+        set_drive_voltage(-4)
+        wait(0.5, SECONDS)
+        drive_coast()
         wait(400,MSEC)
-        claw(True)
     else:
         print("AAAAAA. WE'RE DYING. GOODBYE WORLD")
         pass
@@ -683,28 +831,98 @@ def one_quad():
     scoreGroup(1)
 
 def skils_v2():
-    pins_L = 1
-    pins_R = 1
-    #Score preload
-    #!!! Set bot at 45 degree angle 
+    set_position(0, 8, 180)
+    pins_L = 3
 
 
-    #toggle
-    set_drive_voltage(5)
-    wait(.5, SECONDS)
-    drive_coast()
+    """"
+    TO DO:
+
+    Plastic between ramp and claw
+    Toggles
+    License plates
+    Replace battery wire
+    Zip tie wires down
+    Top guide 
+    """
+    
+    #Start Toggle
+    set_drive_voltage(4)
+    wait(.2,SECONDS)
+    set_drive_voltage(-4)
+    wait(.2,SECONDS)
+    set_drive_voltage(4)
+    wait(0.2, SECONDS)
+    set_drive_voltage(-7)
+    wait(0.5,SECONDS)
+
+    #Align to score preload
+    turn_to_angle(90)
+    wrist_spin_to_position(2000, 8)
+    drive_to(24, 20, 8, 6)
+
+    #Score and get off preload
+    scoreGroup(0)
     set_drive_voltage(-5)
     wait(.2, SECONDS)
     drive_coast()
+
+    #grab wallpin
+    wrist_spin_to_position(2380)
+    drive_to(12,15)
+    turn_to_point(18,5)
+    loader_grap()
+    set_drive_voltage(-5)
+    wait(0.3, SECONDS)
+    drive_coast()
+
+    #Score Wallpin
+    lift_to_position(1400, 8, 500, 1000)
+    turn_to_point(24,24)
+    drive_to(24,24)
+    #Drop pin, make function then thread <--------------------------------------- DO THIS
+    claw_motor.spin(REVERSE, 95, PERCENT)
+    wait(1, SECONDS)
+    set_drive_voltage(-7)
+    wait(0.8, SECONDS)
+
+    lift_to_position(600, 8)
+
+    #1st Field pin
+    drive_to(2, 26, 8, 6, 200, 1000)
+    drive_to(6, 30, 4, 6, 500, 2200)
+    loader_grap()
+    turn_to_point(24,24)
+
+    lift_to_position(2400, 8, 500, 1000) #make function then thread <--------------------------------------- DO THIS
+    drive_to(24,24)
+
+    turn_to_point(24,24)
+    scoreThread1 = (scoreGroup, (2))
+    drive_to(24,24)
+    claw_motor.spin(REVERSE, 95, PERCENT)
+    wait(4, SECONDS)
+    claw_motor.stop()
+    #make function then thread <--------------------------------------- DO THIS Inbetween the last one
+
+    #2nd Field Pin
+    drive_to(35,8)
+    loader_grap()
+    turn_to_point(24,24)
+    scoreThread1 = (scoreGroup, (2))
+    drive_to(24,24)
+    
+
     #Move to matchload
     drive_to(56,12)
     turn_to_angle(90)
     set_drive_voltage(5)
     wait(.5,SECONDS)
     drive_coast()
-    #Cook (score 6 pins)
-    while(pins_L <= 7):
-        #intake with claw
+
+    #Cook (score 6 more pins)
+    while(pins_L <= 4):
+        claw_motor.spin_for(FORWARD,1,SECONDS)
         set_drive_voltage(-5)
         wait(.2,SECONDS)
         drive_coast()
@@ -713,26 +931,47 @@ def skils_v2():
         drive_to(56,12)
         turn_to_angle(75)
         pins_L = pins_L + 1
-    #intake with claw
+
+    #Scoring matchload pin    
+    claw_motor.spin_for(FORWARD,1,SECONDS)
     turn_to_angle(160)
     drive_to(52,44)
     scoreGroup(0)
+
+    #Grab and score wall group
     turn_to_angle(90)
-    #grab wall group. Drive if needed
+    claw_motor.spin_for(FORWARD,1,SECONDS)
     turn_to_angle(-90)
     scoreGroup(1)
+
+    #grab diagonal group and score
     drive_to(52,30)
-    #grab group
+    claw_motor.spin_for(FORWARD,1,SECONDS)
     turn_to_angle(90)
     scoreGroup(2)
+    drive_to(52,10)
+
+    #last matchload grab and score
+    claw_motor.spin_for(FORWARD,1,SECONDS)
+    drive_to(52,36)
+    turn_to_angle(-45)
+    scoreGroup(3)
+
+    #Park
+    set_drive_voltage(-5)
+    wait(.2, SECONDS)
+    drive_to(0,72)
+
+    dance()
 
 
 
 
-""    
+#Quote of Many Days
+
 #butt booty
-# - Beatrice Montania
-""
+# - Beat Rice
+
 
 #def red_left():
     #continue
@@ -994,12 +1233,11 @@ def pre_autonomous():
 
 def autonomous():
     track_position_thread = Thread(track_position)
-    lift.spin_to_position(1020, DEGREES, 95, PERCENT)
-    print("Initial Lift")
-    claw_wrist.spin_to_position(800, DEGREES, 95, PERCENT)
-    print("Claw Extenstion")
-    resetLift()
-    claw_wrist.set_position(0, DEGREES)
+    wrist_thead = Thread(wrist_update)
+
+    
+
+    skils_v2()
     
     
     #red_right()
@@ -1009,6 +1247,7 @@ def user_control():
     # Make sure to start the position tracking thread
     set_position(0, 0, 0)
     drive_coast()
+    wrist_thread = Thread(wrist_update)
     
 
 
@@ -1044,14 +1283,30 @@ def user_control():
             intake.spin(REVERSE, 65, PERCENT)
             claw_motor.spin(FORWARD, 95, PERCENT)
         else:
-            intake.stop(HOLD)
-            claw_motor.stop(HOLD)
+            intake.stop()
+            claw_motor.stop()
         #Control the claw wrist
+        
+        """
+         Quote of Slightly less days
+
+          "alex west"
+            - Alex "Tickles" West
+
+        """
         if controller.buttonDown.pressing():
-            #claw_wrist.spin(FORWARD, 95, PERCENT)
-            autoIntakePin(True)
+            lift.spin_to_position(630,DEGREES,95,PERCENT)
+            wait(0.1, SECONDS)
+            wrist_spin_to_position(400, 6)
         elif controller.buttonUp.pressing():
-            autoIntakePin(False)
+            wrist_spin_to_position(2000, 6)
+        elif controller.buttonRight.pressing():
+            pass
+
+        if controller.buttonLeft.pressing():
+            loader_grap()
+        else:
+            pass
         #else:
            # continue
 
