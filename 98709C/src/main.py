@@ -20,7 +20,7 @@ controller = Controller(PRIMARY)
 
 # Drivetrain Motors
 left_motor = Motor(Ports.PORT1, GearSetting.RATIO_6_1, True) #1
-left_motor_2 = Motor(Ports.PORT6, GearSetting.RATIO_6_1, True) #6
+left_motor_2 = Motor(Ports.PORT10, GearSetting.RATIO_6_1, True) #6
 left_motor_3 = Motor(Ports.PORT20, GearSetting.RATIO_6_1, True) #20
 right_motor = Motor(Ports.PORT11, GearSetting.RATIO_6_1, False) #11
 right_motor_2 = Motor(Ports.PORT15, GearSetting.RATIO_6_1, False)
@@ -505,7 +505,16 @@ def autoIntakePin(type):
 def uptakePin():
     wait(1, SECONDS)
     
-     
+def lift_to_goal(groupNumber):
+    if(groupNumber != 0):
+        lift.spin_to_position(groupNumber*850, DEGREES, 95, PERCENT)#Placeholder values, will need to be tuned
+        wait(500, MSEC)
+    elif(groupNumber == 0):
+        lift.spin_to_position(20, DEGREES, 95, PERCENT)#Placeholder values, will need to be tuned
+        wait(500, MSEC)
+    else:
+        print("AAAAAA. WE'RE DYING. GOODBYE WORLD")
+        pass
 def dance():
     repetition = 0
     left_motor.set_velocity(-75,PERCENT)
@@ -553,15 +562,28 @@ def wrist_spin_to_position(target_position, wrist_max_voltage=8, wrist_settle_ti
 
     claw_wrist.stop(HOLD)
 
+def field_grab():
+    set_drive_voltage(2)
+    wait(1.5,SECONDS)
+    set_drive_voltage(-3)
+    wait(.35,SECONDS)
+    drive_coast()
+    lift.spin(REVERSE,50,PERCENT)
+    claw_motor.spin(FORWARD,95,PERCENT)
+    wait(1.4,SECONDS)
+    claw_wrist.spin(FORWARD,95,PERCENT)
+    wait(100,MSEC)
+    lift.stop()
+    claw_wrist.stop()
+    
+    
 
 def loader_grap():
     liftThread1 = Thread(lift_to_position, (500, DEGREES))
     claw_motor.spin(FORWARD, 95, PERCENT)
-    """
-    set_drive_voltage(-7)
-    wait(0.3, SECONDS)
-    drive_hold()
-    """
+    
+    
+    
     wrist_spin_to_position(2380)
     #lift reset
     lift.spin_to_position(0,DEGREES, 95, PERCENT)
@@ -578,7 +600,7 @@ def loader_grap():
     #Backout
     set_drive_voltage(-4)
     wait(0.4, SECONDS)
-    drive_hold()
+    drive_coast()
     wristThread = Thread(wrist_spin_to_position, (2000, 6))
     lift_to_position(600)
 
@@ -600,10 +622,38 @@ def resetLift():
     lift.stop(COAST)
     lift.set_position(0, DEGREES)
 
-def scoreGroup(groupNumber):
-    if(groupNumber != 0):
-        lift.spin_to_position(groupNumber*850, DEGREES, 95, PERCENT)#Placeholder values, will need to be tuned
+def scoreGroup(liftHeight, goal_x = 0, goal_y = 0):
+    if liftHeight != 0:
+        turn_to_point(goal_x, goal_y, 6, 400, 900)
+        scoreThread1 = Thread(drive_to, (goal_x, goal_y, 8, 6, 500, 800))
+        lift.spin_to_position(liftHeight, DEGREES, 95, PERCENT)
         wait(500, MSEC)
+        lift.spin(REVERSE,95,PERCENT)
+        wait(250,MSEC)
+        claw_motor.spin(REVERSE, 95, PERCENT)
+        scoreThread2 = Thread(lift.spin_to_position, (liftHeight + 200, DEGREES, 65, PERCENT))
+        wait(500, MSEC)
+        set_drive_voltage(-4)
+        wait(0.5, SECONDS)
+        scoreThread3 = Thread(claw_motor.stop)
+        drive_coast()
+    elif liftHeight == 0:
+            lift.spin_to_position(20, DEGREES, 95, PERCENT)  #Placeholder values, will need to be tuned
+            wait(500, MSEC)
+            claw_motor.spin(REVERSE, 95, PERCENT)
+            wait(750, MSEC)
+            set_drive_voltage(-4)
+            wait(0.5, SECONDS)
+            drive_coast()
+            wait(400, MSEC)
+    else:
+        print("AAAAAA. WE'RE DYING. GOODBYE WORLD")
+
+def scoreGroupNoLift(groupNumber):
+    if(groupNumber != 0):
+        set_drive_voltage(-4)
+        wait(.1,SECONDS)
+        drive_coast()
         claw_motor.spin(REVERSE, 95, PERCENT)
         wait(500, MSEC)
         set_drive_voltage(4)
@@ -611,8 +661,9 @@ def scoreGroup(groupNumber):
         drive_coast()
         wait(400,MSEC)
     elif(groupNumber == 0):
-        lift.spin_to_position(250, DEGREES, 95, PERCENT)#Placeholder values, will need to be tuned
-        wait(500, MSEC)
+        set_drive_voltage(-4)
+        wait(.1,SECONDS)
+        drive_coast()
         claw_motor.spin(REVERSE, 95, PERCENT)
         wait(750, MSEC)
         set_drive_voltage(-4)
@@ -622,6 +673,8 @@ def scoreGroup(groupNumber):
     else:
         print("AAAAAA. WE'RE DYING. GOODBYE WORLD")
         pass
+
+
 def grabGroup():
     time.sleep(0.5)
     claw(True)
@@ -785,7 +838,8 @@ def simple_left():
     #drop pin
     set_drive_voltage(-2)
     wait(.2,SECONDS)
-    drive_coast
+    drive_coast()
+    
     #grab group
 
     #Score preload in cup
@@ -845,32 +899,32 @@ def skils_v2():
     Zip tie wires down
     Top guide 
     """
-    
+    claw_wrist.stop(HOLD)
     #Start Toggle
-    set_drive_voltage(4)
-    wait(.2,SECONDS)
-    set_drive_voltage(-4)
-    wait(.2,SECONDS)
-    set_drive_voltage(4)
-    wait(0.2, SECONDS)
+    set_drive_voltage(-6)
+    wait(.3,SECONDS)
+    set_drive_voltage(6)
+    wait(.4,SECONDS)
+    set_drive_voltage(-6)
+    wait(.3, SECONDS)
+    set_drive_voltage(6)
+    wait(.5,SECONDS)
     set_drive_voltage(-7)
-    wait(0.5,SECONDS)
+    wait(0.4,SECONDS)
 
     #Align to score preload
     turn_to_angle(90)
     wrist_spin_to_position(2000, 8)
-    drive_to(24, 20, 8, 6)
+    drive_to(24, 21, 8, 6)
 
     #Score and get off preload
     scoreGroup(0)
-    set_drive_voltage(-5)
-    wait(.2, SECONDS)
     drive_coast()
-
+    """
     #grab wallpin
     wrist_spin_to_position(2380)
-    drive_to(12,15)
-    turn_to_point(18,5)
+    drive_to(10,14)
+    turn_to_point(17,5)
     loader_grap()
     set_drive_voltage(-5)
     wait(0.3, SECONDS)
@@ -883,52 +937,101 @@ def skils_v2():
     #Drop pin, make function then thread <--------------------------------------- DO THIS
     claw_motor.spin(REVERSE, 95, PERCENT)
     wait(1, SECONDS)
-    set_drive_voltage(-7)
-    wait(0.8, SECONDS)
-
-    lift_to_position(600, 8)
+    set_drive_voltage(-5)
+    wait(0.6, SECONDS)
+    """
+    lift_to_position(750, 8)
 
     #1st Field pin
-    drive_to(2, 26, 8, 6, 200, 1000)
-    drive_to(6, 30, 4, 6, 500, 2200)
-    loader_grap()
-    turn_to_point(24,24)
+    drive_to(-2, 26, 8, 6, 250, 300)
+    drive_to(7, 35, 4, 6, 500, 1000)
+    turn_to_point(23.5,50,6,500,750)
+    field_grab()
+    lift.spin(FORWARD,95,PERCENT)
+    wait(.5,SECONDS)
+    lift.stop()
+    wrist_spin_to_position(2000)
+    turn_to_point(26,24)
 
-    lift_to_position(2400, 8, 500, 1000) #make function then thread <--------------------------------------- DO THIS
+
+    scoreGroup(1100, 24, 24)
+    """
+    lift_to_position(1100, 8, 500, 1000) #make function then thread <--------------------------------------- DO THIS
+    turn_to_point(24,24)
     drive_to(24,24)
+    lift_to_position(800,8, 500, 1000)
 
-    turn_to_point(24,24)
     scoreThread1 = (scoreGroup, (2))
-    drive_to(24,24)
     claw_motor.spin(REVERSE, 95, PERCENT)
     wait(4, SECONDS)
     claw_motor.stop()
+    lift_to_position(1100, 8, 500, 1000)
     #make function then thread <--------------------------------------- DO THIS Inbetween the last one
 
     #2nd Field Pin
-    drive_to(35,8)
-    loader_grap()
-    turn_to_point(24,24)
+    set_drive_voltage(-6)
+    wait(0.7, SECONDS)
+    drive_coast()
+    """
+    #2nd Field Pin
+    turn_to_point(35,32)
+    drive_to(36,32)
+    lift_to_position(700)
+
+    wrist_spin_to_position(2000)
+    turn_to_angle(135, 6, 500, 1000)
+    field_grab()
+    levelThread = Thread(wrist_spin_to_position, (2000, 8))
+    lift_to_position(1500,8,500,1000)
+    turn_to_angle(-90,6,500,500)
+    scoreGroup(2400, 22, 16)
+    """
+    lift.spin(FORWARD,95,PERCENT)
+    wait(.5,SECONDS)
+    lift.stop()
+    wrist_spin_to_position(2000)
+    turn_to_point(24,16)
+    lift_to_position(2400, 8, 500, 1000)
+    drive_to(22,15.5)
+    lift_to_position(1600, 8, 500, 1000)
     scoreThread1 = (scoreGroup, (2))
-    drive_to(24,24)
+    claw_motor.spin(REVERSE, 95, PERCENT)
+    wait(4, SECONDS)
+    claw_motor.stop()
+    lift_to_position(2400, 8, 500, 1000)
+    
+    set_drive_voltage(-3)
+    wait(0.8, SECONDS)
+    """
+
+    turn_to_point(54,24)
     
 
     #Move to matchload
-    drive_to(56,12)
-    turn_to_angle(90)
+
+    drive_to(53,19)
+    #Align wrist to matchload
+    lift.spin_to_position(730,DEGREES,95,PERCENT)
+    wait(0.1, SECONDS)
+    wrist_spin_to_position(400, 6)
+    
+    turn_to_point(58,-50)
     set_drive_voltage(5)
-    wait(.5,SECONDS)
+    wait(0.8,SECONDS)
     drive_coast()
+    autoIntakePin(False)
 
     #Cook (score 6 more pins)
     while(pins_L <= 4):
-        claw_motor.spin_for(FORWARD,1,SECONDS)
+        loader_grap()
         set_drive_voltage(-5)
         wait(.2,SECONDS)
+        turn_to_point(32,16,6,100,300)
         drive_coast()
-        drive_to(32,16)
-        scoreGroup(pins_L)
-        drive_to(56,12)
+        liftthread1 = (lift_to_goal(pins_L))
+        drive_to(32,10)
+        scoreGroupNoLift(pins_L + 1)
+        drive_to(56,20)
         turn_to_angle(75)
         pins_L = pins_L + 1
 
@@ -1153,7 +1256,6 @@ def skills_route_v1():
 # Toggles!
     turn_to_point(72,72)
     drive_to(70,70)
-    #toggle(2)
 # Drive to right plus pin to pick it up and score
     turn_to_point(48,24)
     drive_to(48,28)
@@ -1295,15 +1397,20 @@ def user_control():
 
         """
         if controller.buttonDown.pressing():
-            lift.spin_to_position(630,DEGREES,95,PERCENT)
+            lift.spin_to_position(730,DEGREES,95,PERCENT)
             wait(0.1, SECONDS)
             wrist_spin_to_position(400, 6)
         elif controller.buttonUp.pressing():
+            lift_to_position(700, 8, 6)
             wrist_spin_to_position(2000, 6)
+            claw_motor.stop(COAST)
         elif controller.buttonRight.pressing():
-            pass
+            field_grab()
 
         if controller.buttonLeft.pressing():
+            set_drive_voltage(-7)
+            wait(0.15, SECONDS)
+            drive_coast()
             loader_grap()
         else:
             pass
