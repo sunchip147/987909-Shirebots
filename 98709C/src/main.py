@@ -577,7 +577,8 @@ def field_grab():
     claw_wrist.stop()
     
     
-
+def clawHold():
+    claw_wrist.stop(COAST)
 def loader_grap():
     liftThread1 = Thread(lift_to_position, (500, DEGREES))
     claw_motor.spin(FORWARD, 95, PERCENT)
@@ -602,6 +603,7 @@ def loader_grap():
     wait(0.4, SECONDS)
     drive_coast()
     wristThread = Thread(wrist_spin_to_position, (2000, 6))
+    wristThread2 = Thread(clawHold)
     lift_to_position(600)
 
     #kill threads
@@ -886,7 +888,7 @@ def one_quad():
 
 def skils_v2():
     set_position(0, 8, 180)
-    pins_L = 3
+    pins_L = 2
 
 
     """"
@@ -913,9 +915,9 @@ def skils_v2():
     wait(0.4,SECONDS)
 
     #Align to score preload
-    turn_to_angle(90)
+    turn_to_angle(90, 6, 300, 400)
     wrist_spin_to_position(2000, 8)
-    drive_to(24, 21, 8, 6)
+    drive_to(24, 21, 8, 6, 200, 800)
 
     #Score and get off preload
     scoreGroup(0)
@@ -940,18 +942,17 @@ def skils_v2():
     set_drive_voltage(-5)
     wait(0.6, SECONDS)
     """
-    lift_to_position(750, 8)
-
+    Threadlift = Thread(lift_to_position, (750, 8, 500, 1000))
     #1st Field pin
-    drive_to(-2, 26, 8, 6, 250, 300)
-    drive_to(7, 35, 4, 6, 500, 1000)
+    drive_to(0, 26, 8, 6, 250, 300)
+    drive_to(12, 35, 4, 6, 500, 1000)
     turn_to_point(23.5,50,6,500,750)
     field_grab()
     lift.spin(FORWARD,95,PERCENT)
-    wait(.5,SECONDS)
+    wait(0.25,SECONDS)
     lift.stop()
     wrist_spin_to_position(2000)
-    turn_to_point(26,24)
+    turn_to_point(26,24, 6, 300, 800)
 
 
     scoreGroup(1100, 24, 24)
@@ -974,17 +975,18 @@ def skils_v2():
     drive_coast()
     """
     #2nd Field Pin
-    turn_to_point(35,32)
-    drive_to(36,32)
-    lift_to_position(700)
 
-    wrist_spin_to_position(2000)
+    turn_to_point(35, 32, 6, 200, 700) 
+    drive_to(36, 32, 8, 6, 200, 500)
+    drive_to(36, 32, 4, 6, 200, 800)
+    lifttheread3 = Thread(lift_to_position, (700, 8, 500, 1000))
+    wristthread3 = Thread(wrist_spin_to_position, (2000, 6))
     turn_to_angle(135, 6, 500, 1000)
     field_grab()
     levelThread = Thread(wrist_spin_to_position, (2000, 8))
     lift_to_position(1500,8,500,1000)
     turn_to_angle(-90,6,500,500)
-    scoreGroup(2400, 22, 16)
+    scoreGroup(1900, 22, 16)
     """
     lift.spin(FORWARD,95,PERCENT)
     wait(.5,SECONDS)
@@ -1004,35 +1006,62 @@ def skils_v2():
     wait(0.8, SECONDS)
     """
 
-    turn_to_point(54,24)
+    turn_to_point(54,24, 6, 300, 900)
     
 
     #Move to matchload
 
-    drive_to(53,19)
+    drive_to(57,18, 8, 6, 400, 2000)
     #Align wrist to matchload
+    
+    turn_to_angle(180, 6, 300, 900)
+
     lift.spin_to_position(730,DEGREES,95,PERCENT)
     wait(0.1, SECONDS)
     wrist_spin_to_position(400, 6)
     
-    turn_to_point(58,-50)
-    set_drive_voltage(5)
-    wait(0.8,SECONDS)
-    drive_coast()
-    autoIntakePin(False)
 
     #Cook (score 6 more pins)
-    while(pins_L <= 4):
-        loader_grap()
-        set_drive_voltage(-5)
-        wait(.2,SECONDS)
-        turn_to_point(32,16,6,100,300)
+    while pins_L <= 4:
+        set_drive_voltage(6)
+        wait(0.8,SECONDS)
         drive_coast()
-        liftthread1 = (lift_to_goal(pins_L))
-        drive_to(32,10)
-        scoreGroupNoLift(pins_L + 1)
-        drive_to(56,20)
-        turn_to_angle(75)
+        set_position(60, 10, 180)
+        #autoIntakePin(False)
+        set_drive_voltage(-3)
+        wait(.5, SECONDS)
+        drive_coast()
+        wait(100,MSEC)
+        loader_grap()
+        drive_coast()
+        #ALL of this i have no idea its just the general idea of what to do, you will need to test and tune this <---------------------------------------------
+        if pins_L == 3:
+            liftThread = Thread(lift_to_position, (2700, 8, 100, 1000))
+            turn_to_point(24, 24, 6, 300, 1000)
+            scoreGroup(2850, 32, 16)
+        elif pins_L == 2:
+            liftThread = Thread(lift_to_position, (2200, 8, 100, 1000))
+            turn_to_point(24, 24, 6, 300, 1000)
+            scoreGroup(2600, 32, 16)
+        elif pins_L == 4:
+            liftThread = Thread(lift_to_position, (2850, 8, 100, 1000))
+            turn_to_point(24, 24, 6, 300, 1000)
+            scoreGroup(3100, 32, 16)
+        elif pins_L == 1:
+            turn_to_point(24, 24, 6, 300, 1000)
+            scoreGroup(1900, 32, 16)
+
+        #Turn to Match load
+        turn_to_point(54, 24, 8, 500, 1000)
+
+        #Move to Match load
+        drive_to(57, 18, 8, 6, 500, 800)
+        turn_to_angle(180, 10, 500, 700)
+
+        lift.spin_to_position(730,DEGREES,95,PERCENT)
+        wait(0.1, SECONDS)
+        wrist_spin_to_position(400, 6)
+        
         pins_L = pins_L + 1
 
     #Scoring matchload pin    
