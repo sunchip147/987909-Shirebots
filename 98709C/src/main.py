@@ -1050,7 +1050,7 @@ def skils_v2():
         elif pins_L == 1:
             turn_to_point(24, 24, 6, 300, 1000)
             scoreGroup(1900, 32, 16)
-
+        #Added
         #Turn to Match load
         turn_to_point(54, 24, 8, 500, 1000)
 
